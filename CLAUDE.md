@@ -453,3 +453,58 @@ Full roadmap: [`docs/product/roadmap.md`](docs/product/roadmap.md)
 ## Status file
 
 STATUS.md is read by Jimmy's claude.ai assistant as the source of truth. Whenever a change affects scope, stack, hosting, URLs, shipped features, open bugs, or next phases, update STATUS.md and its Last updated date in the SAME commit.
+
+## Status handoff
+
+At the end of every session where anything changed (code, decisions, or plans), update STATUS.md: bump Last updated, rewrite the TL;DR, move finished items to Shipped recently, and refresh In progress / Next up / Needs Jimmy. Commit it with the session's other changes and push. Never put secrets, API keys, env values, passwords, or client/patient personal details in STATUS.md. Assume this file is public.
+
+---
+
+<!-- Vibe Coding Playbook sections, added 2026-11-30. Where a rule here conflicts with a rule above, the rule above wins and a note says so. -->
+
+## Project
+- Stack: monorepo with a Next.js 14 dashboard in `frontend/` (Tailwind, Vitest) and a Python FastAPI backend in `backend/` (SQLAlchemy, pytest). Supabase provides auth and PostgreSQL. Both services deploy to Railway. Alpaca is the paper-trading broker.
+- Run the app: `npm run dev` from the root (frontend on 3070, backend on 4070). Env files: `backend/.env` and `frontend/.env.local`, copied from the `.env.example` files.
+- Run the tests: `npm test` (backend pytest plus frontend Vitest). `npm run test:backend` and `npm run test:frontend` run one side. The pre-commit hook already runs tsc, eslint, pytest and vitest.
+- Playwright is NOT installed (only a `pytest` marker named `e2e` exists). See `docs/setup-plan.md`.
+
+## Communication rules
+- End every task with a summary of 5 lines or fewer: what changed, what was tested and how, what is NOT tested, risks, and decisions needed from me.
+  - Project rule above takes precedence: "Tone" says "No summaries of what you just did." Keep the summary to the five items (tested / not tested / risks / decisions), never a recap of the work.
+- Don't dump long logs or full files unless I ask.
+- When you need my input, ALWAYS use the AskUserQuestion tool. Never ask open-ended questions in chat.
+- Before any non-trivial change, state your assumptions in one line. Ask first if a wrong guess would waste real time.
+- Start bigger tasks in plan mode.
+
+## Testing rules
+- Before building a feature, turn each acceptance criterion in the spec into a test, and show me the test list first.
+- Tests must fail before the feature exists and pass after it's built.
+- Never edit a test just to make it pass without telling me why.
+- Every feature needs a Playwright end-to-end test for its main user flow.
+  - Playwright is not installed yet. Until it is, say so plainly in the summary as "NOT tested end to end" rather than skipping the line.
+- Run the full test suite and show me the results before saying a task is done.
+  - The canonical test count is generated in `docs/under-the-hood/stats.md` (see "Docs system" above); never hand-write a count.
+
+## Architecture rules
+Adapted to this stack (see `docs/decisions.md`). The existing "Feature Module Isolation" section above is the detailed version and wins on any difference.
+- Each backend feature lives in its own package under `backend/app/<feature>/` with its own `models.py`, logic, `routes.py`, and tests under `backend/tests/<feature>/`. Frontend feature UI lives in its own route folder under `frontend/src/app/<feature>/`; route files stay where Next.js needs them.
+- Never import from another feature's internals. The only allowed cross-feature imports are the designed feeds (plans → earnings, plans → screener), enforced by `tests/test_feature_isolation.py`.
+- Shared code lives at the `backend/app/` level (for example `analytics.py`, `bars.py`, `costs.py`, `risk.py`, `strategies/`) and in `frontend/src/lib/`, not inside a feature package. There is no `/shared` folder; do not create one.
+- Ask me before changing anything outside the current feature, and especially before touching the trading pipeline (`plans/executor.py`) or anything the trading charter governs.
+- New features get a new package, not more code added to an existing one.
+
+## Workflow rules
+- Commit after every working step with a clear message.
+  - Work on a branch and open a PR; never commit straight to `main`. Run `npm run docs:refresh` before every push (see "Docs system" above).
+- Before finishing, list the files you touched and what else could be affected.
+- Never put secrets in code. Use `.env`, and make sure it's in `.gitignore` (it is, at the root).
+- Add logging to new features.
+- Read `docs/decisions.md` before changing architecture, and add a line for each new decision.
+  - The existing log is `docs/engineering/decision-log.md` (DOC-009) for small calls and `docs/engineering/adrs/` for big ones. `docs/decisions.md` points to both; record new decisions there, as the docs system requires.
+
+## Second-opinion review
+- When I ask for a review, review as if you didn't write the code. Report only bugs, security holes, or data-loss risks, each tied to a spec requirement or a failing test. No style nitpicks.
+- External reviewers (like Codex) are read-only. Only Claude Code edits code.
+
+## Lessons learned
+- 2026-11-30: Asked an open-ended question in chat instead of using AskUserQuestion. Every question goes through the tool.

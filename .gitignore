@@ -33,7 +33,8 @@ Thumbs.db
 *.jpeg
 !frontend/public/**/*.png
 !frontend/public/**/*.jpg
-.claude/
+.claude/*
+!.claude/commands/
 
 # Cross-project port registry: kept on disk, never published (names private projects).
 # Synced from ~/Projects/MASTER-PORTS.md by ~/Projects/sync-master-ports.sh.
