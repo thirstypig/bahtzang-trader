@@ -381,6 +381,17 @@ async def get_trade_decision(
             "reasoning": "Claude API timed out — holding as a safety measure",
             "confidence": 0.0,
         }]
+    except anthropic.APIError as e:
+        # 429 rate limit, 529 overloaded, 5xx, connection drop, bad model id...
+        # Hold and log the row instead of killing the cycle (audit P2-9 / RISK-003).
+        logger.error("Claude API error (%s) — defaulting to hold: %s", type(e).__name__, e)
+        return [{
+            "action": "hold",
+            "ticker": "",
+            "quantity": 0,
+            "reasoning": f"Claude API error ({type(e).__name__}) — holding as a safety measure",
+            "confidence": 0.0,
+        }]
 
     response_text = message.content[0].text
     parsed = _parse_claude_json(response_text)
@@ -508,6 +519,15 @@ async def review_trade_decision(
             "confirmed": True,
             "override_decision": None,
             "reasoning": "Review timed out — strategy signal confirmed by default",
+            "override_confidence": 0.0,
+        }
+    except anthropic.APIError as e:
+        logger.error("Claude review API error (%s) — failing closed (confirmed=True): %s",
+                     type(e).__name__, e)
+        return {
+            "confirmed": True,
+            "override_decision": None,
+            "reasoning": f"Review failed ({type(e).__name__}) — strategy signal confirmed by default",
             "override_confidence": 0.0,
         }
 

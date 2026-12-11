@@ -6,7 +6,7 @@ caches results daily, and formats as CSV for Claude's prompt.
 
 import asyncio
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pandas_ta as ta
@@ -49,12 +49,17 @@ def _get_crypto_client() -> CryptoHistoricalDataClient:
 
 
 async def _fetch_daily_bars(
-    tickers: list[str], lookback_days: int = 365
+    tickers: list[str], lookback_days: int = 365, end: date | datetime | None = None,
 ) -> pd.DataFrame:
-    """Fetch daily OHLCV bars from Alpaca for multiple tickers in one call."""
+    """Fetch daily OHLCV bars from Alpaca for multiple tickers in one call.
+
+    Default ``end`` is ``date.today()`` — midnight, so completed bars only (today's
+    bar is excluded). Pass a datetime to include today's bar.
+    """
     client = _get_data_client()
-    end = date.today()
-    start = end - timedelta(days=lookback_days)
+    if end is None:
+        end = date.today()
+    start = (end.date() if isinstance(end, datetime) else end) - timedelta(days=lookback_days)
 
     request = StockBarsRequest(
         symbol_or_symbols=tickers,
@@ -143,12 +148,34 @@ def _compute_indicators(df: pd.DataFrame) -> dict:
     return result
 
 
-async def get_indicators(tickers: list[str]) -> dict[str, dict]:
-    """Return cached indicators, recomputing only if stale (new trading day)."""
+async def _fetch_stock_bars_through_now(tickers: list[str]) -> pd.DataFrame:
+    """Daily bars including today's. Retries 16 min back if recent SIP data is refused."""
+    now = datetime.now(timezone.utc)
+    try:
+        return await _fetch_daily_bars(tickers, lookback_days=365, end=now)
+    except Exception as e:
+        logger.info("Bars through now refused (%s); retrying with a 16-minute delay", e)
+        return await _fetch_daily_bars(tickers, lookback_days=365, end=now - timedelta(minutes=16))
+
+
+async def get_indicators(tickers: list[str], include_today: bool = False) -> dict[str, dict]:
+    """Return cached indicators, recomputing only if stale (new trading day).
+
+    Default: completed bars only, so ``price`` is the PREVIOUS close. That is what
+    the trading cycle decides on, and it is cached for the day.
+
+    ``include_today=True`` (the 4:05 PM snapshot): fetch bars through now so
+    ``price`` is today's close. Bypasses the cache in both directions, so the
+    trading cycle's completed-bar values are never mixed with same-day values.
+    """
     global _indicator_cache, _cache_date
 
     today = date.today()
-    if _cache_date == today and all(t in _indicator_cache for t in tickers):
+    if _cache_date != today:
+        # New day: drop yesterday's values, so a ticker whose fetch fails today
+        # can't be served an old price as if it were fresh (audit P1-2).
+        _indicator_cache.clear()
+    if not include_today and _cache_date == today and all(t in _indicator_cache for t in tickers):
         return {t: _indicator_cache[t] for t in tickers if t in _indicator_cache}
 
     if not tickers:
@@ -165,7 +192,9 @@ async def get_indicators(tickers: list[str]) -> dict[str, dict]:
     groups: list[tuple[list[str], pd.DataFrame]] = []
     if stock_tickers:
         try:
-            groups.append((stock_tickers, await _fetch_daily_bars(stock_tickers, lookback_days=365)))
+            bars = (await _fetch_stock_bars_through_now(stock_tickers) if include_today
+                    else await _fetch_daily_bars(stock_tickers, lookback_days=365))
+            groups.append((stock_tickers, bars))
         except Exception as e:
             logger.warning("Failed to fetch stock OHLCV data: %s", e)
     if crypto_tickers:
@@ -189,11 +218,13 @@ async def get_indicators(tickers: list[str]) -> dict[str, dict]:
                     indicators = _compute_indicators(ticker_df)
                     if indicators:
                         results[ticker] = indicators
-                        _indicator_cache[ticker] = indicators
+                        if not include_today:
+                            _indicator_cache[ticker] = indicators
             except Exception as e:
                 logger.warning("Failed to compute indicators for %s: %s", ticker, e)
 
-    _cache_date = today
+    if not include_today:
+        _cache_date = today
     return results
 
 

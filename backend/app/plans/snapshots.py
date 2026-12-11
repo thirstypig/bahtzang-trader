@@ -47,7 +47,8 @@ async def take_plan_snapshots(db: Session) -> int:
     # same source the executor trades on, so snapshots and execution agree.
     price_map: dict[str, float] = {}
     if all_tickers:
-        indicators = await get_indicators(sorted(all_tickers))
+        # include_today: value at today's close, not the cached previous close (audit P1-2)
+        indicators = await get_indicators(sorted(all_tickers), include_today=True)
         for ticker, data in indicators.items():
             price = data.get("price", 0)
             if price > 0:

@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "0.38.2",
+    date: "2026-12-10",
+    changes: [
+      { type: "fix", title: "Daily portfolio values now use that day's closing prices. They had been using the previous day's close, so the equity curve ran one day behind and the Friday report compared a Thursday-to-Thursday portfolio week against a Friday-to-Friday SPY week" },
+      { type: "fix", title: "The pre-earnings bet-size cut now applies to new buys. The earnings calendar only covered stocks already held, so a fresh buy never knew earnings were coming" },
+      { type: "fix", title: "If Claude's API is rate-limited, overloaded or unreachable, the run now logs a hold instead of crashing with nothing recorded (only timeouts were handled before)" },
+    ],
+  },
+  {
     version: "0.38.1",
     date: "2026-11-09",
     changes: [
