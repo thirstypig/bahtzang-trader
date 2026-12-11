@@ -6,8 +6,8 @@ phase: G
 owner: james
 tags: [trading-pipeline, risk, market-data]
 links: [DOC-054, PRD-002, DOC-053]
-updated: 2026-11-09
-description: Alpaca behaviours verified live while wiring broker-held stops into a shared paper account (PRs #44–#54) — stop-leg TIF, async cancels, paper fill prices, late-seen stop fills, an alpaca-py asset-parse crash, and why OTC was dropped.
+updated: 2026-12-11
+description: Alpaca behaviours verified live while wiring broker-held stops into a shared paper account (PRs #44–#54) — stop-leg TIF, async cancels, paper fill prices, late-seen stop fills, an alpaca-py asset-parse crash, why OTC was dropped, and a daily-bar window that silently lagged every snapshot a day (PR #57).
 severity: medium
 component: brokers/alpaca, plans/stops, costs, reports
 legacy_type: integration-issue
@@ -61,6 +61,23 @@ JSON (`raw_data=True` on the client) for asset listings until the SDK adds the v
 Alpaca's tradable OTC list is about 310 names, nearly all foreign blue-chip ADRs, not small
 companies. Our market-data plan also can't quote OTC, so the risk engine couldn't size or stop
 those trades. Pools A/B/C were dropped from the charter on 2026-11-09 (DOC-054).
+
+## 7. A daily-bar request ending at `date.today()` excludes today's bar (PR #57)
+
+`StockBarsRequest(end=date.today())` means midnight, and today's bar is stamped
+05:00 UTC, so it is left out. The last `close` is the **previous** trading day's,
+at any time of day. `technical_analysis.get_indicators` did this, and the 4:05 PM
+snapshot priced holdings from it, so every `plan_snapshots` row for portfolios 7/8
+(2026-11-10 → 12-10) was exactly the prior day's true value. Errors were up to $148 a day.
+The Friday report then compared a Thu→Thu portfolio week with a Fri→Fri SPY week.
+Nothing looked wrong: real prices, just a day late, so the stale-price guard never fired.
+
+Verified 2026-12-10: `end=date.today()` → last bar 12-09; `end=None` or any datetime
+today (even 15:00 ET) → 12-10 bar present. Fix: snapshots call
+`get_indicators(..., include_today=True)` (end = now, retrying 16 min back if recent SIP
+data is refused). The trading cycle keeps completed bars on purpose. Backfill:
+`backend/scripts/backfill_snapshots_prev_close_2026_12.sql`. **Rule:** for "today's
+value", pass a datetime, never a bare date, and check one bar's timestamp by hand.
 
 ## Related decision: account-wide breaker retired (PR #54)
 
