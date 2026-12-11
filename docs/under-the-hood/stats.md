@@ -24,7 +24,7 @@ Generated 2026-12-11 from 456 git-tracked files.
 | Type | Files | Lines |
 |---|---:|---:|
 | `.py` | 141 | 20,316 |
-| `.md` | 181 | 16,954 |
+| `.md` | 181 | 16,972 |
 | `.tsx` | 75 | 11,580 |
 | `.json` | 9 | 8,681 |
 | `.ts` | 19 | 2,856 |
@@ -33,7 +33,7 @@ Generated 2026-12-11 from 456 git-tracked files.
 | `.css` | 1 | 210 |
 | `.yml` | 1 | 48 |
 | `.toml` | 2 | 25 |
-| **Total** | **445** | **61,723** |
+| **Total** | **445** | **61,741** |
 
 ## Surface area
 
