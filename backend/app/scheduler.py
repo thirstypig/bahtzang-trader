@@ -251,26 +251,29 @@ EARNINGS_JOB_ID = "daily_earnings_refresh"
 
 
 async def _refresh_earnings():
-    """Fetch upcoming earnings for all held symbols."""
+    """Fetch upcoming earnings for held symbols AND every name the screener can pick.
+
+    Covering only held symbols meant a new buy never had an earnings date, so the
+    risk engine's pre-earnings size cut never fired on an entry (audit P1-3).
+    Finnhub returns the whole 30-day calendar in one call and we filter client-side,
+    so the wider list costs no extra API calls.
+    """
     logger.info("Refreshing earnings calendar")
     db = SessionLocal()
     try:
         from app.brokers.alpaca import AlpacaBroker
         from app.earnings.client import refresh_earnings
-
+        from app.screener.universe import SCREENER_UNIVERSE
         from app.symbols import is_crypto
 
         b = AlpacaBroker()
         positions = await b.get_positions("default")
-        symbols = [p.get("instrument", {}).get("symbol", "") for p in positions]
+        held = [p.get("instrument", {}).get("symbol", "") for p in positions]
         # Crypto has no earnings; Finnhub doesn't speak slash pairs.
-        symbols = [s for s in symbols if s and not is_crypto(s)]
+        symbols = sorted({s for s in [*held, *SCREENER_UNIVERSE] if s and not is_crypto(s)})
 
-        if symbols:
-            count = await refresh_earnings(db, symbols)
-            logger.info("Earnings refresh: %d events for %d symbols", count, len(symbols))
-        else:
-            logger.info("No positions — skipping earnings refresh")
+        count = await refresh_earnings(db, symbols)
+        logger.info("Earnings refresh: %d events for %d symbols", count, len(symbols))
     except Exception as e:
         logger.exception("Earnings refresh failed: %s", e)
     finally:

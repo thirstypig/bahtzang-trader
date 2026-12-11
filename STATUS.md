@@ -1,6 +1,6 @@
 # STATUS — bahtzang-trader
 
-**Last updated:** 2026-11-11
+**Last updated:** 2026-12-10
 
 ## One-line description
 Personal AI trading experiment: Claude makes buy/sell/hold calls on an Alpaca paper account, with a Next.js dashboard and FastAPI backend. No real money yet.
@@ -38,8 +38,10 @@ Personal AI trading experiment: Claude makes buy/sell/hold calls on an Alpaca pa
 ## In progress
 - Conservative and Aggressive began trading 2026-11-10; the 12-week gate clock is running.
 - Next step: watch the first cycles and the Friday reports.
+- 2026-12-10: daily snapshots were valued at the previous day's close (one-day lag in the equity curve and the Friday SPY comparison). Fixed; backfill for portfolios 7/8 in `backend/scripts/backfill_snapshots_prev_close_2026_12.sql` (run once after deploy), then rebuild the four Friday reports.
 
 ## Open bugs / known issues
+- Audit backlog still open (non-urgent): PDT/wash-sale checks never called (Phase G blocker); holdings page shows $0 / -100% when a quote fails; metrics endpoint breaks on day 2 of a new portfolio; `min_confidence` per-portfolio setting ignored.
 - About 16 positions (~$17.6k) from earlier tests have no owning portfolio. What to do with them is undecided.
 - Several safety settings are saved but never read (feature inventory).
 - Stale docs: the generated "Next 3 to-dos" and `roadmap.md` / `todos.md` (2026-07-22) still list risk-engine work that has shipped.
