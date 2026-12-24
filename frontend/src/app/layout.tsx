@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 import Providers from "./providers";
+import { gtagInitScript } from "@/lib/analytics";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -33,10 +34,7 @@ export default function RootLayout({
         <Script id="theme-init" strategy="beforeInteractive">{
           `try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.classList.remove("dark");else document.documentElement.classList.add("dark")}catch(e){}`
         }</Script>
-        <Script src="https://www.googletagmanager.com/gtag/js?id=G-P1W4024MVE" strategy="afterInteractive" />
-        <Script id="gtag-init" strategy="afterInteractive">{
-          `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-P1W4024MVE');`
-        }</Script>
+        <Script id="gtag-init" strategy="afterInteractive">{gtagInitScript()}</Script>
         <Providers>{children}</Providers>
       </body>
     </html>

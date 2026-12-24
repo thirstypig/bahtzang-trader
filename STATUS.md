@@ -1,6 +1,6 @@
 # STATUS — bahtzang-trader
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-24
 
 ## One-line description
 Personal AI trading experiment: Claude makes buy/sell/hold calls on an Alpaca paper account, with a Next.js dashboard and FastAPI backend. No real money yet.
@@ -23,6 +23,7 @@ Personal AI trading experiment: Claude makes buy/sell/hold calls on an Alpaca pa
 - Backend: https://bahtzang-backend-production.up.railway.app
 
 ## Shipped (last 60 days)
+- 2026-12-24: Google Analytics (G-P1W4024MVE) loads only on www.bahtzang.com / bahtzang.com, so the Railway default domain and localhost no longer report into the live GA property (`frontend/src/lib/analytics.ts`).
 - 2026-12-11 (PR #57): snapshots priced at today's close; earnings size cut now covers new buys; Claude API errors log a hold instead of crashing the run.
 - Feature inventory on the docs board (10-19).
 - 2026-11-09, charter implementation:
